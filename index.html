@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Meteo Brescia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..700&display=swap" rel="stylesheet">
+<style>
+  /* Palette: la nebbia della Bassa di giorno, il blu della pioggia come unico colore forte */
+  :root {
+    --fondo: #DCE3E7;
+    --inchiostro: #17252E;
+    --tenue: #5A6A73;
+    --riga: #B5C1C7;
+    --pioggia: #2346C8;
+    --pioggia-chiara: #9DB0EE;
+    --caldo: #C9762B;
+  }
+  body.notte {
+    --fondo: #121C24;
+    --inchiostro: #E3E9EC;
+    --tenue: #8C9BA3;
+    --riga: #2C3B45;
+    --pioggia: #7D9BFF;
+    --pioggia-chiara: #4A63B0;
+    --caldo: #E0A15E;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    font-family: "Bricolage Grotesque", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    background: var(--fondo); color: var(--inchiostro);
+    line-height: 1.45; min-height: 100vh;
+    transition: background-color .5s, color .5s;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 28px 24px 56px; }
+
+  /* Testata */
+  .testata { display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+  .citta { font-size: 1.125rem; font-weight: 600; font-stretch: 90%; }
+  .stato { display: flex; align-items: center; gap: 14px; color: var(--tenue); font-size: .875rem; }
+  button {
+    font: inherit; font-size: .875rem; color: var(--inchiostro); background: transparent;
+    border: 1px solid var(--riga); border-radius: 6px; padding: 5px 12px; cursor: pointer;
+  }
+  button:hover { border-color: var(--inchiostro); }
+  :focus-visible { outline: 2px solid var(--pioggia); outline-offset: 2px; }
+
+  /* Apertura: la risposta sulla pioggia */
+  .apertura { display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; margin-top: 56px; }
+  .verdetto {
+    font-size: clamp(2.25rem, 6.2vw, 4.75rem); font-weight: 600; font-stretch: 78%;
+    line-height: .98; letter-spacing: -.02em; max-width: 14ch; text-wrap: balance;
+  }
+  .verdetto-sub { margin-top: 14px; font-size: 1.125rem; color: var(--tenue); max-width: 46ch; }
+  .adesso { text-align: right; }
+  .adesso .gradi { font-size: clamp(3.5rem, 8vw, 6rem); font-weight: 300; line-height: .9; letter-spacing: -.04em; }
+  .adesso .cielo { display: flex; align-items: center; justify-content: flex-end; gap: 8px; margin-top: 8px; font-size: 1.0625rem; }
+  .adesso .cielo svg { width: 26px; height: 26px; }
+  .adesso .perc { color: var(--tenue); font-size: .9375rem; }
+
+  /* Nastro della pioggia: 24 ore a passi di 15 minuti */
+  .nastro { margin-top: 40px; }
+  .barre { position: relative; display: flex; align-items: flex-end; gap: 1px; height: 120px; }
+  .barre i { flex: 1; display: block; background: var(--pioggia); border-radius: 2px 2px 0 0; }
+  .barre i.secco { background: var(--riga); height: 3px !important; border-radius: 0; }
+  .barre i.leggera { background: var(--pioggia-chiara); }
+  .ora-x { position: absolute; top: -6px; bottom: 0; left: 0; width: 2px; background: var(--inchiostro); }
+  .tacche { position: relative; height: 22px; margin-top: 6px; font-size: .8125rem; color: var(--tenue); }
+  .tacche span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+  .tacche span:first-child { transform: none; color: var(--inchiostro); font-weight: 600; }
+  .legenda { display: flex; gap: 18px; margin-top: 4px; font-size: .8125rem; color: var(--tenue); }
+  .legenda b { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+
+  /* Sezioni sotto */
+  h2 { font-size: 1.25rem; font-weight: 600; font-stretch: 85%; margin-bottom: 16px; }
+  section { margin-top: 64px; }
+  .ore { display: flex; overflow-x: auto; scrollbar-width: thin; border-top: 1px solid var(--riga); }
+  .ora-h { flex: 0 0 64px; padding: 12px 0 8px; text-align: center; border-right: 1px solid var(--riga); }
+  .ora-h:last-child { border-right: 0; }
+  .ora-h .t { font-size: .8125rem; color: var(--tenue); }
+  .ora-h svg { width: 26px; height: 26px; margin: 8px auto 6px; display: block; }
+  .ora-h .g { font-size: 1.125rem; font-weight: 500; }
+  .ora-h .p { font-size: .75rem; color: var(--pioggia); min-height: 1.1em; font-weight: 600; }
+
+  .doppia { display: grid; grid-template-columns: 1.6fr 1fr; gap: 56px; }
+  .giorno { display: grid; grid-template-columns: 92px 28px 52px 1fr; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--riga); }
+  .giorno .nome { font-weight: 500; }
+  .giorno svg { width: 24px; height: 24px; }
+  .giorno .p { font-size: .8125rem; color: var(--pioggia); font-weight: 600; text-align: right; }
+  .escursione { display: flex; align-items: center; gap: 10px; }
+  .escursione .min { color: var(--tenue); width: 30px; text-align: right; }
+  .escursione .max { width: 30px; }
+  .pista { flex: 1; height: 4px; background: var(--riga); border-radius: 2px; position: relative; }
+  .pista b { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: linear-gradient(90deg, var(--pioggia-chiara), var(--caldo)); }
+
+  dl { display: grid; grid-template-columns: 1fr auto; }
+  dt, dd { padding: 11px 0; border-top: 1px solid var(--riga); }
+  dt { color: var(--tenue); }
+  dd { text-align: right; font-weight: 500; }
+
+  .radar { width: 100%; height: 440px; border: 0; border-radius: 8px; display: block; background: var(--riga); }
+  .nota { margin-top: 10px; font-size: .875rem; color: var(--tenue); max-width: 70ch; }
+  .nota a, footer a { color: inherit; }
+
+  .errore .verdetto { color: var(--caldo); }
+  footer { margin-top: 64px; padding-top: 16px; border-top: 1px solid var(--riga); font-size: .8125rem; color: var(--tenue); }
+
+  @media (max-width: 760px) {
+    main { padding: 20px 18px 40px; }
+    .apertura { grid-template-columns: 1fr; margin-top: 36px; gap: 20px; }
+    .adesso { text-align: left; display: flex; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+    .adesso .cielo { justify-content: flex-start; margin: 0; }
+    .barre { height: 90px; }
+    .doppia { grid-template-columns: 1fr; gap: 48px; }
+    .giorno { grid-template-columns: 76px 24px 44px 1fr; gap: 10px; }
+    .radar { height: 340px; }
+    .tacche .minore, .legenda .spiega { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) { body { transition: none; } }
+</style>
+</head>
+<body>
+<main>
+  <header class="testata">
+    <div class="citta">Brescia</div>
+    <div class="stato"><span id="aggiornato">Caricamento</span><button id="ricarica" type="button">Aggiorna</button></div>
+  </header>
+
+  <div class="apertura" id="apertura">
+    <div>
+      <h1 class="verdetto" id="verdetto">Sto controllando il cielo</h1>
+      <p class="verdetto-sub" id="verdetto-sub"></p>
+    </div>
+    <div class="adesso">
+      <div class="gradi" id="gradi">–°</div>
+      <div class="cielo" id="cielo"></div>
+      <div class="perc" id="perc"></div>
+    </div>
+  </div>
+
+  <div class="nastro" aria-label="Pioggia prevista nelle prossime 24 ore, a intervalli di 15 minuti">
+    <div class="barre" id="barre"></div>
+    <div class="tacche" id="tacche"></div>
+    <div class="legenda"><span><b style="background:var(--pioggia-chiara)"></b>pioggia leggera</span><span><b style="background:var(--pioggia)"></b>pioggia</span><span class="spiega">altezza = millimetri ogni 15 minuti</span></div>
+  </div>
+
+  <section>
+    <h2>Ora per ora</h2>
+    <div class="ore" id="ore"></div>
+  </section>
+
+  <section class="doppia">
+    <div>
+      <h2>Prossimi 7 giorni</h2>
+      <div id="giorni"></div>
+    </div>
+    <div>
+      <h2>Adesso in città</h2>
+      <dl id="dettagli"></dl>
+    </div>
+  </section>
+
+  <section>
+    <h2>Radar</h2>
+    <iframe class="radar" title="Radar delle precipitazioni su Brescia" loading="lazy"
+      src="https://www.rainviewer.com/map.html?loc=45.5416,10.2118,9&oFa=0&oC=1&oU=0&oCS=1&oF=0&oAP=1&c=3&o=83&lm=1&layer=radar&sm=1&sn=1"></iframe>
+    <p class="nota">Premi play per vedere dove si sono spostate le nuvole nell'ultima ora: se una macchia blu sta arrivando da ovest, a Brescia piove presto. Radar di RainViewer.</p>
+  </section>
+
+  <footer>
+    Previsioni di <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> con i modelli ad alta risoluzione per il Nord Italia (ICON-D2 e ICON-2I, griglia di circa 2 km), aggiornate ogni 15 minuti.
+  </footer>
+</main>
+
+<script>
+const LAT = 45.5416, LON = 10.2118; // Brescia, piazza della Loggia
+const SOGLIA = 0.1;   // mm in 15 minuti: sotto questa soglia non è pioggia
+const LEGGERA = 0.5;  // mm in 15 minuti: sotto è pioggia leggera
+
+/* Icone disegnate a linea, una per famiglia di tempo */
+const S = 'fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"';
+const NUVOLA = '<path d="M7 18h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 7.1 9.5 4.25 4.25 0 0 0 7 18z"/>';
+const ICONE = {
+  sole: `<svg viewBox="0 0 24 24" ${S}><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></svg>`,
+  luna: `<svg viewBox="0 0 24 24" ${S}><path d="M19 14.5A7.5 7.5 0 0 1 9.5 5a7.5 7.5 0 1 0 9.5 9.5z"/></svg>`,
+  velato: `<svg viewBox="0 0 24 24" ${S}><path d="M8.5 7.2A3.6 3.6 0 0 1 14.6 8"/><path d="M8.5 2.8v1.4M3.6 7.6h1.4M5 4.1l1 1"/><g transform="translate(1 2)">${NUVOLA}</g></svg>`,
+  nuvola: `<svg viewBox="0 0 24 24" ${S}><g transform="translate(0 -1)">${NUVOLA}</g></svg>`,
+  nebbia: `<svg viewBox="0 0 24 24" ${S}><path d="M4 9h16M3 13h18M5 17h14"/></svg>`,
+  pioggia: `<svg viewBox="0 0 24 24" ${S}><g transform="translate(0 -4)">${NUVOLA}</g><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3"/></svg>`,
+  neve: `<svg viewBox="0 0 24 24" ${S}><g transform="translate(0 -4)">${NUVOLA}</g><path d="M8 18.5h.01M12 20.5h.01M16 18.5h.01M10 21.5h.01M14 22h.01" stroke-width="2.4"/></svg>`,
+  temporale: `<svg viewBox="0 0 24 24" ${S}><g transform="translate(0 -4)">${NUVOLA}</g><path d="M12.5 15.5 10.5 19h3l-2 3.5"/></svg>`,
+};
+
+// Codici WMO -> descrizione + famiglia d'icona
+const METEO = {
+  0: ["Sereno", "sole"], 1: ["Quasi sereno", "sole"], 2: ["Parzialmente nuvoloso", "velato"], 3: ["Coperto", "nuvola"],
+  45: ["Nebbia", "nebbia"], 48: ["Nebbia con brina", "nebbia"],
+  51: ["Pioviggine", "pioggia"], 53: ["Pioviggine", "pioggia"], 55: ["Pioviggine fitta", "pioggia"],
+  56: ["Pioviggine gelata", "pioggia"], 57: ["Pioviggine gelata", "pioggia"],
+  61: ["Pioggia debole", "pioggia"], 63: ["Pioggia", "pioggia"], 65: ["Pioggia forte", "pioggia"],
+  66: ["Pioggia gelata", "pioggia"], 67: ["Pioggia gelata forte", "pioggia"],
+  71: ["Neve debole", "neve"], 73: ["Neve", "neve"], 75: ["Neve forte", "neve"], 77: ["Nevischio", "neve"],
+  80: ["Rovesci deboli", "pioggia"], 81: ["Rovesci", "pioggia"], 82: ["Rovesci violenti", "temporale"],
+  85: ["Rovesci di neve", "neve"], 86: ["Forti rovesci di neve", "neve"],
+  95: ["Temporale", "temporale"], 96: ["Temporale con grandine", "temporale"], 99: ["Temporale con grandine forte", "temporale"],
+};
+function meteo(code, giorno = 1) {
+  const [testo, fam] = METEO[code] || ["Dato non disponibile", "nuvola"];
+  const f = !giorno && (fam === "sole" || fam === "velato") ? (fam === "sole" ? "luna" : "nuvola") : fam;
+  return { testo, icona: ICONE[f] };
+}
+
+const DIREZIONI = ["nord", "nord-est", "est", "sud-est", "sud", "sud-ovest", "ovest", "nord-ovest"];
+const $ = id => document.getElementById(id);
+const hhmm = iso => iso.slice(11, 16);
+const mm = v => v.toFixed(1).replace(".", ",");
+const minutiTra = (a, b) => Math.round((new Date(b) - new Date(a)) / 60000);
+function fraQuanto(min) {
+  if (min < 15) return "a minuti";
+  if (min < 60) return `fra ${Math.round(min / 5) * 5} minuti`;
+  const h = Math.floor(min / 60), m = Math.round((min % 60) / 15) * 15;
+  if (m === 60) return `fra ${h + 1} ore`;
+  return `fra ${h === 1 ? "un'ora" : h + " ore"}${m ? " e " + m + " minuti" : ""}`;
+}
+
+async function carica() {
+  $("aggiornato").textContent = "Aggiornamento in corso";
+  const url = "https://api.open-meteo.com/v1/forecast?" + new URLSearchParams({
+    latitude: LAT, longitude: LON, timezone: "Europe/Rome", forecast_days: 7,
+    minutely_15: "precipitation", forecast_minutely_15: 96,
+    current: "temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m,pressure_msl,precipitation,cloud_cover",
+    hourly: "temperature_2m,weather_code,precipitation_probability,is_day",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,sunrise,sunset,uv_index_max",
+  });
+  try {
+    const r = await fetch(url);
+    if (!r.ok) throw new Error("il servizio ha risposto " + r.status);
+    mostra(await r.json());
+    $("apertura").classList.remove("errore");
+  } catch (e) {
+    $("apertura").classList.add("errore");
+    $("verdetto").textContent = "Previsioni non raggiungibili";
+    $("verdetto-sub").textContent = `Controlla la connessione e premi Aggiorna (${e.message}).`;
+    $("aggiornato").textContent = "Non aggiornato";
+  }
+}
+
+function mostra(d) {
+  const c = d.current, gg = d.daily;
+  document.body.classList.toggle("notte", !c.is_day);
+
+  const m = meteo(c.weather_code, c.is_day);
+  $("gradi").textContent = Math.round(c.temperature_2m) + "°";
+  $("cielo").innerHTML = m.icona + `<span>${m.testo}</span>`;
+  $("perc").textContent = `Percepiti ${Math.round(c.apparent_temperature)}°, oggi da ${Math.round(gg.temperature_2m_min[0])}° a ${Math.round(gg.temperature_2m_max[0])}°`;
+  $("aggiornato").textContent = "Aggiornato alle " + new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+
+  pioggia(d.minutely_15, c);
+  orario(d.hourly, c);
+  settimana(gg);
+
+  const dir = DIREZIONI[Math.round(c.wind_direction_10m / 45) % 8];
+  const righe = [
+    ["Vento", `${Math.round(c.wind_speed_10m)} km/h da ${dir}`],
+    ["Raffiche", `${Math.round(c.wind_gusts_10m)} km/h`],
+    ["Umidità", `${c.relative_humidity_2m}%`],
+    ["Pressione", `${Math.round(c.pressure_msl)} hPa`],
+    ["Nuvole", `${c.cloud_cover}%`],
+    ["Pioggia prevista oggi", `${mm(gg.precipitation_sum[0])} mm`],
+    ["Indice UV massimo", Math.round(gg.uv_index_max[0])],
+    ["Alba e tramonto", `${hhmm(gg.sunrise[0])} e ${hhmm(gg.sunset[0])}`],
+  ];
+  $("dettagli").innerHTML = righe.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+}
+
+/* Il cuore della pagina: quando inizia e quando smette di piovere */
+function pioggia(q, c) {
+  if (!q || !q.time) { $("verdetto").textContent = "Dati sulla pioggia non disponibili"; return; }
+  let s = q.time.findIndex(t => t > c.time);       // primo quarto d'ora futuro
+  s = s <= 0 ? 0 : s - 1;                            // il quarto d'ora in corso
+  const t = q.time.slice(s, s + 96), p = q.precipitation.slice(s, s + 96).map(v => v ?? 0);
+  const piove = v => v >= SOGLIA;
+  const somma = (a, b) => p.slice(a, b < 0 ? undefined : b).reduce((x, y) => x + y, 0);
+
+  let titolo, sotto;
+  if (piove(p[0]) || c.precipitation >= SOGLIA) {
+    const fine = p.findIndex(v => !piove(v));
+    if (fine < 0) { titolo = "Piove, e continua tutto il giorno"; sotto = `${mm(somma(0, -1))} mm attesi nelle prossime 24 ore.`; }
+    else {
+      titolo = `Piove fino alle ${hhmm(t[fine])}`;
+      const ripresa = p.findIndex((v, i) => i > fine && piove(v));
+      sotto = `Smette ${fraQuanto(minutiTra(c.time, t[fine]))}, con ancora ${mm(somma(0, fine))} mm.` +
+        (ripresa > 0 ? ` Riprende verso le ${hhmm(t[ripresa])}.` : " Poi asciutto per il resto delle 24 ore.");
+    }
+  } else {
+    const inizio = p.findIndex(piove);
+    if (inizio < 0) { titolo = "Niente pioggia per 24 ore"; sotto = "Puoi lasciare l'ombrello a casa fino a domani a quest'ora."; }
+    else {
+      const fine = p.findIndex((v, i) => i > inizio && !piove(v));
+      titolo = `Asciutto fino alle ${hhmm(t[inizio])}`;
+      sotto = `Inizia a piovere ${fraQuanto(minutiTra(c.time, t[inizio]))}` +
+        (fine > 0 ? ` e smette verso le ${hhmm(t[fine])}` : " e continua oltre le prossime 24 ore") +
+        `, ${mm(somma(inizio, fine))} mm in tutto.`;
+    }
+  }
+  $("verdetto").textContent = titolo;
+  $("verdetto-sub").textContent = sotto;
+
+  const max = Math.max(1, ...p);
+  $("barre").innerHTML = p.map((v, i) => {
+    const cls = !piove(v) ? "secco" : v < LEGGERA ? "leggera" : "";
+    return `<i class="${cls}" style="height:${Math.max(8, v / max * 100)}%" title="${hhmm(t[i])}: ${mm(v)} mm"></i>`;
+  }).join("") + `<span class="ora-x" aria-hidden="true"></span>`;
+
+  // tacche ogni 3 ore piene
+  let tacche = `<span style="left:0">Adesso</span>`;
+  t.forEach((iso, i) => {
+    const h = +iso.slice(11, 13), min = +iso.slice(14, 16);
+    if (min === 0 && h % 3 === 0 && i > 8 && i < t.length - 4)
+      tacche += `<span class="${h % 6 ? "minore" : ""}" style="left:${(i / t.length) * 100}%">${hhmm(iso)}</span>`;
+  });
+  $("tacche").innerHTML = tacche;
+}
+
+function orario(h, c) {
+  let s = h.time.findIndex(t => t.slice(0, 13) === c.time.slice(0, 13));
+  if (s < 0) s = 0;
+  let html = "";
+  for (let i = s; i < Math.min(s + 25, h.time.length); i++) {
+    const m = meteo(h.weather_code[i], h.is_day[i]), p = h.precipitation_probability[i];
+    html += `<div class="ora-h"><div class="t">${i === s ? "Ora" : hhmm(h.time[i])}</div><span title="${m.testo}" aria-label="${m.testo}">${m.icona}</span><div class="g">${Math.round(h.temperature_2m[i])}°</div><div class="p">${p >= 20 ? p + "%" : ""}</div></div>`;
+  }
+  $("ore").innerHTML = html;
+}
+
+function settimana(g) {
+  const lo = Math.min(...g.temperature_2m_min), hi = Math.max(...g.temperature_2m_max), span = Math.max(1, hi - lo);
+  $("giorni").innerHTML = g.time.map((t, i) => {
+    const m = meteo(g.weather_code[i]);
+    let nome = i === 0 ? "Oggi" : i === 1 ? "Domani" : new Date(t + "T12:00").toLocaleDateString("it-IT", { weekday: "long" });
+    nome = nome[0].toUpperCase() + nome.slice(1);
+    const a = g.temperature_2m_min[i], b = g.temperature_2m_max[i], p = g.precipitation_probability_max[i];
+    return `<div class="giorno">
+      <div class="nome">${nome}</div>
+      <span title="${m.testo}" aria-label="${m.testo}">${m.icona}</span>
+      <div class="p">${p >= 20 ? p + "%" : ""}</div>
+      <div class="escursione"><span class="min">${Math.round(a)}°</span><span class="pista"><b style="left:${(a - lo) / span * 100}%;width:${Math.max(3, (b - a) / span * 100)}%"></b></span><span class="max">${Math.round(b)}°</span></div>
+    </div>`;
+  }).join("");
+}
+
+$("ricarica").addEventListener("click", carica);
+carica();
+setInterval(carica, 15 * 60 * 1000);
+</script>
+</body>
+</html>
